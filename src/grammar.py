@@ -36,6 +36,22 @@ ANSWER_WORDS = 40
 
 ABSTENTION = "The retrieved sources do not answer this question."
 
+# A word is alphanumeric, may carry an internal hyphen or apostrophe, and may end
+# with one piece of punctuation. Punctuation can't sit in the middle, which is
+# what stops a "word" from swallowing the whole answer and deleting the spaces.
+# These live as constants because the training targets have to be checked against
+# them: teaching the model an answer the sampler can't emit would be worse than
+# not training at all.
+WORD_START = "a-zA-Z0-9"
+WORD_BODY = "a-zA-Z0-9'-"
+WORD_END = ".,;:?!"
+MAX_WORD_BODY = 23
+
+
+def word_rule():
+    return f"word ::= [{WORD_START}] [{WORD_BODY}]{{0,{MAX_WORD_BODY}}} [{WORD_END}]?"
+
+
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -104,10 +120,7 @@ def build(
     lines.append(f"claim ::= {claim_names}")
     lines.extend(source_rules(usable))
     lines.append(f'text ::= word (" " word){{0,{max(answer_words - 1, 0)}}}')
-    # A word is alphanumeric, may carry an internal hyphen or apostrophe, and may
-    # end with one piece of punctuation. Punctuation can't sit in the middle,
-    # which is what stops a "word" from swallowing the whole answer.
-    lines.append("word ::= [a-zA-Z0-9] [a-zA-Z0-9'-]{0,23} [.,;:?!]?")
+    lines.append(word_rule())
     return "\n".join(lines) + "\n"
 
 
