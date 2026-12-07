@@ -33,8 +33,8 @@ def load_rows(split=SPLIT_EVAL, n=100, seed=0, loader=None):
         loader = load_dataset
 
     rows = list(loader(DATASET, CONFIG, split=split))
-    random.Random(seed).shuffle(rows)
-    return rows[:n]
+    random.Random(int(seed)).shuffle(rows)
+    return rows[: int(n)]
 
 
 def gold_citations(row):

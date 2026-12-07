@@ -148,7 +148,7 @@ def run(
     volumes={RESULTS_DIR: results},
     timeout=TIMEOUT,
 )
-def sweep(base_url, model_label, caps, n=20):
+def sweep(base_url: str, model_label: str, caps: str = "2,3,4,6", n: int = 20):
     """The same questions at several claim caps.
 
     The first run emitted exactly MAX_CLAIMS quotes on every question, which is
@@ -156,8 +156,11 @@ def sweep(base_url, model_label, caps, n=20):
     therefore not a detail, it's the precision knob, so it gets measured instead
     of picked.
     """
+    # Modal hands CLI arguments over as strings unless the signature is
+    # annotated, so the first run of this iterated the characters of "2,3,4,6"
+    # and sliced a list with a string. Parsed here rather than trusted.
     out = {}
-    for cap in caps:
+    for cap in [int(c) for c in str(caps).split(",") if c.strip()]:
         out[cap] = run.local(
             base_url=base_url, model_label=model_label, n=n, max_claims=cap
         )

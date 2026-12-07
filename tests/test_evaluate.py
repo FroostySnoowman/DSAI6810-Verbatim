@@ -260,3 +260,11 @@ def test_the_eval_runners_claim_cap_matches_the_grammars():
     found = re.search(r"^DEFAULT_CLAIMS = (\d+)", source, re.MULTILINE)
     assert found, "eval_app should state its default claim cap"
     assert int(found.group(1)) == grammar.MAX_CLAIMS
+
+
+def test_load_rows_copes_with_numbers_arriving_as_strings():
+    # Modal passes CLI arguments through as strings, which took down the first
+    # sweep when `n` came in as "20" and got used as a slice index.
+    rows = [{"id": str(i)} for i in range(50)]
+    out = dataset.load_rows(n="5", seed="7", loader=lambda *a, **k: rows)
+    assert len(out) == 5
