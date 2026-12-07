@@ -15,6 +15,8 @@ seven days.
     modal run gpu/train_app.py --rows 2000
 """
 
+import pathlib
+
 import modal
 
 GPU_TYPE = "A10G"
@@ -140,12 +142,18 @@ def train(rows: int = 2000, epochs: int = 2, seed: int = 0):
     os.makedirs(gguf_dir, exist_ok=True)
     model.save_pretrained_gguf(gguf_dir, tokenizer, quantization_method="q4_k_m")
 
-    found = sorted(f for f in os.listdir(gguf_dir) if f.endswith(".gguf"))
+    # Searched rather than listed. Unsloth appends to the directory name it's
+    # given, so asking for /model/gguf puts the file in /model/gguf_gguf, and
+    # the first run reported no GGUF at all while one sat on the volume.
+    found = sorted(
+        str(path.relative_to(MODEL_DIR))
+        for path in pathlib.Path(MODEL_DIR).rglob("*.gguf")
+    )
     # Unsloth leaves the F16 intermediate next to the quantized file, so taking
     # the first name off the listing is a coin flip. Assignment 7 taught me this.
     wanted = [f for f in found if "q4_k_m" in f.lower()]
     for name in found:
-        size = os.path.getsize(f"{gguf_dir}/{name}") / 1024**3
+        size = os.path.getsize(f"{MODEL_DIR}/{name}") / 1024**3
         marker = "  <- serving this" if [name] == wanted[:1] else ""
         print(f"  {name}  {size:.2f} GB{marker}")
 
