@@ -35,9 +35,14 @@ image = (
         # on two versions is fine here, because the only thing this uses is
         # load_dataset, and the sampling is a seeded shuffle of a plain list.
         "datasets==4.8.5",
-        "trl==0.26.0",
+        # These are the versions unsloth resolves for itself, pinned so the
+        # run is reproducible. Picking them myself is what broke the first two
+        # attempts: trl 0.26 is years behind what unsloth patches, and the
+        # mismatch surfaced as a missing attribute deep inside a loss function.
+        "trl==1.15.0",
         "transformers==5.17.0",
-        "peft==0.19.0",
+        "peft==0.22.0",
+        "accelerate==1.16.0",
         "bitsandbytes==0.49.0",
         "hf_transfer==0.1.9",
     )
