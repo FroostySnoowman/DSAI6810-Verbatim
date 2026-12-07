@@ -23,9 +23,16 @@ import re
 # terminates. This is a bound on how many quotes, not how good they are.
 MAX_CLAIMS = 6
 
-# The prose part of the answer. No angle brackets or quotes, so the model can't
-# open a tag or break out of an attribute from inside the text.
-ANSWER_CHARS = 400
+# The prose part of the answer, bounded in words and not characters.
+#
+# My first version was `[^<>&"\n\r]{1,400}` and the probe caught two things wrong
+# with it. A negated class allows every character that isn't one of those five, so
+# the model wandered out of English and emitted a Chinese word mid-sentence. And a
+# character cap cuts wherever it lands, so one answer ended partway through a word,
+# which is the same mistake I made with a text cap in assignment 9 and got told
+# about. Counting words fixes both: the alphabet is an allowlist, and the bound can
+# only fall on a space.
+ANSWER_WORDS = 40
 
 ABSTENTION = "The retrieved sources do not answer this question."
 
@@ -65,7 +72,9 @@ def source_rules(sources):
     return lines
 
 
-def build(sources, max_claims=MAX_CLAIMS, allow_abstain=False):
+def build(
+    sources, max_claims=MAX_CLAIMS, allow_abstain=False, answer_words=ANSWER_WORDS
+):
     """The grammar for one request.
 
     `sources` is a sequence of (id, [sentences]). A source with no sentences is
@@ -94,7 +103,11 @@ def build(sources, max_claims=MAX_CLAIMS, allow_abstain=False):
 
     lines.append(f"claim ::= {claim_names}")
     lines.extend(source_rules(usable))
-    lines.append(f'text ::= [^<>&"\\n\\r]{{1,{ANSWER_CHARS}}}')
+    lines.append(f'text ::= word (" " word){{0,{max(answer_words - 1, 0)}}}')
+    # A word is alphanumeric, may carry an internal hyphen or apostrophe, and may
+    # end with one piece of punctuation. Punctuation can't sit in the middle,
+    # which is what stops a "word" from swallowing the whole answer.
+    lines.append("word ::= [a-zA-Z0-9] [a-zA-Z0-9'-]{0,23} [.,;:?!]?")
     return "\n".join(lines) + "\n"
 
 

@@ -77,8 +77,24 @@ def test_the_claim_count_is_bounded():
 def test_the_answer_text_cannot_open_a_tag():
     # The prose half has to stay prose. If it could emit a `<` the model could
     # write its own quote element and sidestep the source binding completely.
-    found = rules(grammar.build(SOURCES))
-    assert found["text"].startswith('[^<>&"')
+    alphabet = rules(grammar.build(SOURCES))["word"]
+    for forbidden in '<>&"':
+        assert forbidden not in alphabet
+
+
+def test_the_answer_alphabet_is_an_allowlist_and_not_a_negation():
+    # The probe caught this. `[^<>&"\n\r]` permits every character that isn't one
+    # of those five, including every other script, and the model wandered out of
+    # English and emitted a Chinese word mid-sentence. An allowlist can't.
+    alphabet = rules(grammar.build(SOURCES))["word"]
+    assert alphabet.startswith("[") and not alphabet.startswith("[^")
+
+
+def test_the_answer_is_bounded_in_words_so_it_cannot_stop_mid_word():
+    # The other half of the same finding, and the same mistake I made with a
+    # character cap in assignment 9. A word bound can only land on a space.
+    found = rules(grammar.build(SOURCES, answer_words=10))
+    assert found["text"] == 'word (" " word){0,9}'
 
 
 # --- escaping ----------------------------------------------------------------
@@ -202,3 +218,21 @@ def test_parse_recognizes_an_abstention():
 def test_parse_returns_empties_rather_than_raising_on_junk():
     parsed = grammar.parse("this is not the format at all")
     assert parsed == {"answer": "", "quotes": [], "abstained": False}
+
+
+def test_a_word_cannot_swallow_the_whole_answer():
+    # The second probe caught this one. My first allowlist had commas and periods
+    # inside the word class and the class was unbounded, so one "word" could be
+    # `sixteenbooks,televisionwriter,filmdirector,and...` and no space was ever
+    # required. The answer came back as one run-on string with the spaces gone.
+    alphabet = rules(grammar.build(SOURCES))["word"]
+    body = alphabet.split("]", 1)[1]
+    for mid_word in [",", ";", ":"]:
+        assert mid_word not in body.split("{")[0]
+    assert "+" not in alphabet
+
+
+def test_every_word_is_length_bounded():
+    # Bounded so a single word can't run forever even where punctuation can't.
+    alphabet = rules(grammar.build(SOURCES))["word"]
+    assert "{0,23}" in alphabet
