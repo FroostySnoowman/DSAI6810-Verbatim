@@ -30,7 +30,11 @@ image = (
     .pip_install(
         "unsloth==2026.11.1",
         "unsloth_zoo==2026.11.1",
-        "datasets==5.0.1",
+        # Not 5.0.1 like the eval image. Unsloth caps datasets below 5, and
+        # pinning them to match made the image build fail outright. Two images
+        # on two versions is fine here, because the only thing this uses is
+        # load_dataset, and the sampling is a seeded shuffle of a plain list.
+        "datasets==4.8.5",
         "trl==0.26.0",
         "transformers==5.17.0",
         "peft==0.19.0",
@@ -99,7 +103,9 @@ def train(rows: int = 2000, epochs: int = 2, seed: int = 0):
 
     trainer = SFTTrainer(
         model=model,
-        tokenizer=tokenizer,
+        # `processing_class`, not `tokenizer`. TRL renamed it, and the old name
+        # is a TypeError rather than a warning.
+        processing_class=tokenizer,
         train_dataset=ds,
         args=SFTConfig(
             per_device_train_batch_size=training.BATCH_SIZE,
