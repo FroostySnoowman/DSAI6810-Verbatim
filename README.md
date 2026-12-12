@@ -9,6 +9,18 @@ Final project for USU DSAI-6810, Fall 2026.
 
 **Demo:** https://froostysnoowman--verbatim-demo-ui.us-east.modal.run
 
+A normal question. Each quote is checked against HotpotQA's own answer key and
+marked, and the grammar that produced it sits beside the answer:
+
+![the demo answering a question, with the generated grammar beside it](notes/img/demo-answer.png)
+
+The same question with the answer deleted from the sources. The verdict reads
+`quote fidelity 1.00 · citation F1 0.00`: four quotes, every one a real sentence
+correctly attributed, every one irrelevant. Line 2 of the grammar is the
+abstention rule, so declining was reachable, and the model didn't take it:
+
+![the same question with the answer hidden, citing irrelevant passages with perfect fidelity](notes/img/demo-answer-hidden.png)
+
 ---
 
 ## The claim, stated narrowly
