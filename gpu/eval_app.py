@@ -146,6 +146,15 @@ def run(
     summary["drop_gold"] = drop_gold
     summary["max_claims"] = max_claims
     summary["use_grammar"] = use_grammar
+    # Wall clock per question, so the constrained and unconstrained arms can
+    # be compared on cost as well as quality. Grammar construction is folded
+    # in; it is around a tenth of a millisecond and invisible next to decode.
+    times = [s["seconds"] for s in scores if "seconds" in s]
+    if times:
+        summary["seconds_mean"] = sum(times) / len(times)
+        summary["seconds_max"] = max(times)
+        print(f"  {'seconds_mean':<26} {summary['seconds_mean']:.1f}")
+        print(f"  {'seconds_max':<26} {summary['seconds_max']:.1f}")
     for extra in (
         "exact_before_repair",
         "citation_f1_repaired",
