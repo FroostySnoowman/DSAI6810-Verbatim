@@ -87,6 +87,25 @@ Temperature is 0 throughout so the numbers are reproducible.
 
 Full writeups are in [`notes/`](notes/). The short version:
 
+**What the grammar prevents.** Same model, same questions, the format asked for
+in words instead of enforced. ([`without-the-grammar.md`](notes/without-the-grammar.md))
+
+| | grammar off | grammar on |
+|---|---|---|
+| quote fidelity | 0.911 | 1.000 |
+| citation F1 | 0.257 | 0.555 |
+| answer exact match | 0.000 | 0.360 |
+| outputs with no `<answer>` element | 100% | 0% |
+| quote tags with a non-numeric src | 678 | 0 |
+| outputs over the claim cap | 89% | 0% |
+| outputs repeating a quote | 48% | 37% |
+
+Without the grammar roughly one citation in eleven is fabricated, every single
+output omits the answer element, and 678 quote tags carry a source id that isn't
+a number, mostly the literal `N` copied out of my own prompt example. Three of
+those failures go to exactly zero because they are unreachable. The fourth,
+repetition, only improves, and that is a real limitation of what I built.
+
 **The fine tune is the only thing that taught it to stop over-citing.**
 100 held out questions, same grammar, claim cap 6.
 
