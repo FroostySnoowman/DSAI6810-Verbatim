@@ -42,17 +42,37 @@ WAKING = (
 )
 
 
-def ask_server(url, prompt, gbnf, key, timeout=300):  # pragma: no cover - network
+# A cold container boots and loads a model before it answers anything, and
+# llama.cpp says so with a 503 rather than by waiting. Reporting that to the
+# viewer and stopping means the first click after an idle spell always fails,
+# which is the same thing that made my assignment 11 front end look broken.
+COLD_ATTEMPTS = 30
+COLD_SECONDS = 10
+
+
+def ask_server(url, prompt, gbnf, key, timeout=300, sleep=None):  # pragma: no cover
+    import time
+
     import requests
 
-    response = requests.post(
-        f"{url}/completion",
-        headers={"Authorization": f"Bearer {key}"},
-        json={"prompt": prompt, "grammar": gbnf, "n_predict": 500, "temperature": 0.0},
-        timeout=timeout,
-    )
-    response.raise_for_status()
-    return response.json().get("content", "")
+    sleep = sleep or time.sleep
+    body = {"prompt": prompt, "n_predict": 500, "temperature": 0.0}
+    if gbnf:
+        body["grammar"] = gbnf
+
+    for attempt in range(COLD_ATTEMPTS):
+        response = requests.post(
+            f"{url}/completion",
+            headers={"Authorization": f"Bearer {key}"},
+            json=body,
+            timeout=timeout,
+        )
+        if response.status_code == 503 and attempt < COLD_ATTEMPTS - 1:
+            sleep(COLD_SECONDS)
+            continue
+        response.raise_for_status()
+        return response.json().get("content", "")
+    raise RuntimeError("503 the server never finished loading")
 
 
 def load_questions(n=12, seed=3, loader=None):  # pragma: no cover - network

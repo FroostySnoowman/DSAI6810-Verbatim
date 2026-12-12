@@ -166,3 +166,10 @@ def test_hiding_everything_says_so_rather_than_building_an_empty_grammar():
         dataset.example(only_gold), demo.TUNED, 4, True, faker(), "k"
     )
     assert "hidden" in answer
+
+
+def test_the_demo_waits_out_a_cold_gpu_instead_of_giving_up():
+    # The first version reported "waking up" and stopped, so the first click
+    # after an idle spell always failed and the viewer had to guess that
+    # clicking again would work. Assignment 11 had the same bug.
+    assert demo.COLD_ATTEMPTS * demo.COLD_SECONDS >= 300
