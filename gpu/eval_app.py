@@ -48,6 +48,7 @@ def run(
     allow_abstain=False,
     drop_gold=False,
     max_claims=DEFAULT_CLAIMS,
+    use_grammar=True,
 ):
     """Score `n` held out questions and hand back the summary.
 
@@ -95,24 +96,39 @@ def run(
         gbnf = grammar.build(
             sources, max_claims=max_claims, allow_abstain=allow_abstain
         )
+        # The counterfactual. Every other number in this project is measured
+        # with the grammar on, which means nothing measures what it prevents.
+        # Here the format is asked for in words instead and the output gets
+        # scored twice: as it arrives, and after snapping each quote onto the
+        # sentence it was reaching for.
+        body = {
+            "prompt": dataset.prompt(
+                {**item, "sources": sources}, spell_out_format=not use_grammar
+            ),
+            "n_predict": 500,
+            "temperature": 0.0,
+        }
+        if use_grammar:
+            body["grammar"] = gbnf
         started = time.time()
         response = requests.post(
-            f"{base_url}/completion",
-            headers=headers,
-            json={
-                "prompt": dataset.prompt({**item, "sources": sources}),
-                "grammar": gbnf,
-                "n_predict": 500,
-                "temperature": 0.0,
-            },
-            timeout=1200,
+            f"{base_url}/completion", headers=headers, json=body, timeout=1200
         )
         response.raise_for_status()
         content = response.json().get("content", "")
         parsed = grammar.parse(content)
 
-        scored = evaluate.score({**item, "sources": sources}, parsed)
+        scoring_item = {**item, "sources": sources}
+        scored = evaluate.score(scoring_item, parsed)
         scored["seconds"] = round(time.time() - started, 1)
+        if not use_grammar:
+            fixed, exact = evaluate.repair(parsed["quotes"], sources)
+            scored["exact_before_repair"] = (
+                exact / len(parsed["quotes"]) if parsed["quotes"] else 1.0
+            )
+            repaired = evaluate.score(scoring_item, {**parsed, "quotes": fixed})
+            scored["citation_f1_repaired"] = repaired["citation_f1"]
+            scored["quotes_kept_after_repair"] = len(fixed)
         scores.append(scored)
         transcript.append(
             {
@@ -129,10 +145,21 @@ def run(
     summary["allow_abstain"] = allow_abstain
     summary["drop_gold"] = drop_gold
     summary["max_claims"] = max_claims
+    summary["use_grammar"] = use_grammar
+    for extra in (
+        "exact_before_repair",
+        "citation_f1_repaired",
+        "quotes_kept_after_repair",
+    ):
+        values = [s[extra] for s in scores if extra in s]
+        if values:
+            summary[extra] = sum(values) / len(values)
+            print(f"  {extra:<26} {summary[extra]:.3f}")
 
     name = (
         f"{model_label}-claims{max_claims}"
         f"-abstain{int(allow_abstain)}-dropgold{int(drop_gold)}"
+        f"-grammar{int(use_grammar)}"
     )
     with open(f"{RESULTS_DIR}/{name}.json", "w") as handle:
         json.dump({"summary": summary, "transcript": transcript}, handle, indent=2)
@@ -182,6 +209,7 @@ def main(
     n: int = 20,
     allow_abstain: bool = False,
     drop_gold: bool = False,
+    use_grammar: bool = True,
 ):
     run.remote(
         base_url=base_url,
@@ -189,4 +217,5 @@ def main(
         n=n,
         allow_abstain=allow_abstain,
         drop_gold=drop_gold,
+        use_grammar=use_grammar,
     )

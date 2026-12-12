@@ -268,3 +268,59 @@ def test_load_rows_copes_with_numbers_arriving_as_strings():
     rows = [{"id": str(i)} for i in range(50)]
     out = dataset.load_rows(n="5", seed="7", loader=lambda *a, **k: rows)
     assert len(out) == 5
+
+
+# --- the post hoc repair arm --------------------------------------------------
+
+
+def test_an_exact_quote_is_left_alone_and_counted_as_exact():
+    quotes = [(1, "Scott Derrickson is an American director.")]
+    repaired, exact = evaluate.repair(quotes, SOURCES)
+    assert repaired == quotes
+    assert exact == 1
+
+
+def test_a_nearly_right_quote_is_snapped_back_onto_the_real_sentence():
+    # The case FullCite says matters: constrained decoding is unnecessary if a
+    # few tokens off can just be repaired afterwards.
+    quotes = [(1, "Scott Derrickson is an american director")]
+    repaired, exact = evaluate.repair(quotes, SOURCES)
+    assert repaired == [(1, "Scott Derrickson is an American director.")]
+    assert exact == 0
+
+
+def test_repair_fixes_the_source_number_too():
+    # A quote attributed to the wrong source gets moved to the right one, which
+    # the grammar would have prevented outright.
+    quotes = [(2, "Scott Derrickson is an American director.")]
+    repaired, _ = evaluate.repair(quotes, SOURCES)
+    assert repaired == [(1, "Scott Derrickson is an American director.")]
+
+
+def test_a_quote_with_nothing_close_is_dropped_not_guessed():
+    quotes = [(1, "Completely unrelated invented text about penguins.")]
+    repaired, exact = evaluate.repair(quotes, SOURCES)
+    assert repaired == []
+    assert exact == 0
+
+
+def test_nearest_sentence_returns_none_below_the_floor():
+    assert evaluate.nearest_sentence("penguins in antarctica", SOURCES) is None
+
+
+def test_repair_cannot_rescue_a_wholly_fabricated_citation():
+    # The thing being measured. If repair could fix anything, the grammar would
+    # have no job, and a test that can't fail would hide that.
+    quotes = [(1, "The Millennium Falcon made the Kessel Run.")]
+    assert evaluate.repair(quotes, SOURCES)[0] == []
+
+
+def test_the_prompt_only_spells_out_the_format_for_the_unconstrained_arm():
+    # With the grammar on, the sampler enforces the shape and repeating it in
+    # the prompt would make the two arms differ by more than the one variable.
+    item = dataset.example(ROW)
+    constrained = dataset.prompt(item)
+    unconstrained = dataset.prompt(item, spell_out_format=True)
+    assert "<quote src=" not in constrained
+    assert "<quote src=" in unconstrained
+    assert "word for word" in unconstrained

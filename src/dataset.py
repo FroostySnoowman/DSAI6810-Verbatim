@@ -58,7 +58,7 @@ def example(row):
     }
 
 
-def prompt(item):
+def prompt(item, spell_out_format=False):
     """The prompt that goes with the grammar.
 
     The answer field is asked for short on purpose. The model's instinct is to
@@ -76,6 +76,17 @@ def prompt(item):
         "",
         "Give the shortest answer that is correct, a few words at most, then quote",
         "the sentences you used. Do not repeat the sources inside the answer.",
-        "",
     ]
+    if spell_out_format:
+        # Only for the unconstrained arm. With the grammar on, the format is
+        # enforced by the sampler and saying it again in the prompt would make
+        # the two arms differ by more than the one thing being compared.
+        lines += [
+            "",
+            "Reply in exactly this format and nothing else:",
+            "<answer>your short answer</answer>",
+            '<quote src="N">a sentence copied exactly from source N</quote>',
+            "Copy each quoted sentence word for word. Do not paraphrase.",
+        ]
+    lines.append("")
     return "\n".join(lines)

@@ -152,3 +152,41 @@ def report(summary):
         )
     lines.append(f"  {'abstention_rate':<20} {summary['abstention_rate']:.3f}")
     return "\n".join(lines)
+
+
+def nearest_sentence(quote, sources, floor=0.6):
+    """The source sentence a quote most resembles, if any is close enough.
+
+    This is the post hoc repair arm. FullCite reports that snapping a nearly
+    right quote back onto the real sentence beats constraining the sampler, so
+    it needs measuring rather than assuming. Token F1 is the similarity, which
+    is crude next to a proper alignment but is the same scorer used everywhere
+    else here and has no extra dependency.
+    """
+    best, best_score = None, floor
+    for source_id, sentences in sources:
+        for index, sentence in enumerate(sentences):
+            score = token_f1(quote, sentence)
+            if score > best_score:
+                best, best_score = (source_id, index, sentence), score
+    return best
+
+
+def repair(quotes, sources, floor=0.6):
+    """Snap each quote onto the real sentence it was reaching for.
+
+    Returns the repaired quotes and how many were already exact. A quote with
+    nothing close enough is dropped, because inventing an attribution for it
+    would be the failure this project is about.
+    """
+    repaired, exact = [], 0
+    allowed = {(i, s) for i, sentences in sources for s in sentences}
+    for source_id, quote in quotes:
+        if (source_id, quote) in allowed:
+            repaired.append((source_id, quote))
+            exact += 1
+            continue
+        found = nearest_sentence(quote, sources, floor=floor)
+        if found is not None:
+            repaired.append((found[0], found[2]))
+    return repaired, exact
