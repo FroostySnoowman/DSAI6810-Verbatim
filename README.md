@@ -123,6 +123,25 @@ Sixty questions, sixty well formed answers, every citation genuine and every
 one irrelevant. Neither model ever declined, 0 out of 120, including when the
 grammar was changed to make declining reachable.
 
+## Where this departs from the plan
+
+The plan said Qdrant would do retrieval. There is no Qdrant here, and that was
+a deliberate change rather than something I ran out of time for.
+
+HotpotQA's distractor rows already ship ten paragraphs with two relevant and
+eight chosen to mislead, which is a retrieval setting with a published answer
+key attached. Putting my own embedding search in front of that would add
+retrieval error on top, and retrieval error and citation error are not
+separable once they're mixed: a wrong citation could be the model picking badly
+or the retriever never surfacing the right passage. Since the question this
+project asks is what the *grammar* does, holding retrieval fixed and perfect is
+the measurement that answers it.
+
+The cost is that the numbers describe a system with an oracle retriever, which
+no deployed system has. The `drop_gold` arm is the other end of that: retrieval
+that returns nothing useful at all. Real retrieval lives between those two, and
+I have the ends and not the middle.
+
 ## Evaluation
 
 HotpotQA, distractor configuration, validation split, never trained on.
