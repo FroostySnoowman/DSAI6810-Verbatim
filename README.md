@@ -235,7 +235,7 @@ long for the sequence are dropped and counted.
 ```bash
 uv sync --all-groups
 
-uv run pytest                       # 90 tests, no GPU, no network
+uv run pytest                       # 98 tests, no GPU, no network
 uv run modal deploy gpu/serve_app.py
 uv run modal run gpu/eval_app.py --n 100 \
     --base-url https://froostysnoowman--verbatim-serve-serve.us-east.modal.run \
