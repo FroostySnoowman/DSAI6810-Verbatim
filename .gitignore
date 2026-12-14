@@ -11,8 +11,9 @@ venv/
 # Tooling caches
 .pytest_cache/
 .ruff_cache/
-.coverage
-.coverage.*
+# Glob rather than `.coverage.*`, because macOS duplicate naming makes
+# files like `.coverage 3` that the dotted pattern misses.
+.coverage*
 htmlcov/
 coverage.xml
 
